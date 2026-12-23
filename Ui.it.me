@@ -11,7 +11,6 @@ local Stats = game:GetService("Stats")
 local MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local StarterGui = game:GetService("StarterGui")
 local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
@@ -165,7 +164,7 @@ local UiScaleInst = Create("UIScale", {
 	Scale = 1,
 })
 
--- ปุ่มเปิด-ปิด UI (บน) + ปุ่มล็อกปุ่มเปิด-ปิด (ล่าง) เรียงตามรูป
+-- ปุ่มเปิด-ปิด UI (บน) + ปุ่มล็อกปุ่มเปิด-ปิด (ล่าง)
 local toggleLocked = false
 local floatingButtonsHidden = false
 
@@ -230,6 +229,7 @@ local function SetToggleLocked(locked)
 	else
 		LockBtn.Text = "🔓 Lock: OFF"
 		LockBtn.TextColor3 = Theme.Accent2
+		Stroke(Theme.Accent2, 1.5).Parent = LockFrame
 	end
 end
 
@@ -240,7 +240,7 @@ end, function()
 	SetToggleLocked(not toggleLocked)
 end)
 
--- Notification Container
+-- Notification Container (เฉพาะของ MelX UI เท่านั้น)
 local NotifyContainer = Create("Frame", {
 	Parent = ScreenGui,
 	BackgroundTransparency = 1,
@@ -255,10 +255,6 @@ function MelX:Notify(options)
 	local title = options.Title or "MelX"
 	local content = options.Content or ""
 	local duration = options.Duration or 4
-
-	pcall(function()
-		StarterGui:SetCore("SendNotification", { Title = title, Text = content, Duration = duration })
-	end)
 
 	local card = Create("Frame", {
 		Parent = NotifyContainer,
