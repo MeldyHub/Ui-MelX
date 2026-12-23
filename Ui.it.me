@@ -63,8 +63,9 @@ local function Tween(obj, props, time)
 	TweenService:Create(obj, TweenInfo.new(time or 0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props):Play()
 end
 
--- ลากได้เท่านั้น (รองรับเงื่อนไขล็อก และคืนค่าว่ามีการลากจริงไหมเพื่อกันคลิกซ้อน)
+-- ลากได้ตามเงื่อนไขล็อก แต่ยังรับคลิกเปิด-ปิดได้เสมอแม้ตอนโดนล็อก
 local function MakeDraggableButton(buttonInst, targetFrame, canDragFn, onClickFn)
+	local pressed = false
 	local dragging = false
 	local moved = false
 	local dragInput = nil
@@ -73,22 +74,22 @@ local function MakeDraggableButton(buttonInst, targetFrame, canDragFn, onClickFn
 
 	buttonInst.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			if canDragFn and not canDragFn() then
-				dragging = false
-				moved = false
-				return
-			end
-			dragging = true
+			pressed = true
 			moved = false
 			dragStart = input.Position
 			startPos = targetFrame.Position
 			dragInput = input
+			dragging = (canDragFn == nil) or (canDragFn() == true)
 
 			input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End then
 					local wasMoved = moved
+					pressed = false
 					dragging = false
 					moved = false
+					if input == dragInput then
+						dragInput = nil
+					end
 					if not wasMoved and onClickFn then
 						onClickFn()
 					end
@@ -104,12 +105,12 @@ local function MakeDraggableButton(buttonInst, targetFrame, canDragFn, onClickFn
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if dragging and input == dragInput then
+		if pressed and input == dragInput then
 			local delta = input.Position - dragStart
 			if delta.Magnitude > 6 then
 				moved = true
 			end
-			if moved then
+			if dragging and moved then
 				targetFrame.Position = UDim2.new(
 					startPos.X.Scale,
 					startPos.X.Offset + delta.X,
@@ -191,6 +192,8 @@ local ToggleBtn = Create("TextButton", {
 	ZIndex = 61,
 })
 
+local LockStroke = Stroke(Theme.Accent2, 1.5)
+
 local LockFrame = Create("Frame", {
 	Name = "MelX_LockToggle",
 	Parent = ScreenGui,
@@ -200,7 +203,7 @@ local LockFrame = Create("Frame", {
 	ZIndex = 60,
 }, {
 	Corner(14),
-	Stroke(Theme.Accent2, 1.5),
+	LockStroke,
 })
 
 local LockBtn = Create("TextButton", {
@@ -225,11 +228,11 @@ local function SetToggleLocked(locked)
 	if toggleLocked then
 		LockBtn.Text = "🔒 Lock: ON"
 		LockBtn.TextColor3 = Theme.Success
-		Stroke(Theme.Success, 1.5).Parent = LockFrame
+		LockStroke.Color = Theme.Success
 	else
 		LockBtn.Text = "🔓 Lock: OFF"
 		LockBtn.TextColor3 = Theme.Accent2
-		Stroke(Theme.Accent2, 1.5).Parent = LockFrame
+		LockStroke.Color = Theme.Accent2
 	end
 end
 
@@ -384,7 +387,7 @@ function MelX:CreateWindow(config)
 		ToggleBtn.TextColor3 = uiVisible and Theme.Accent or Theme.Accent2
 	end
 
-	-- ปุ่มเปิด-ปิด UI: ลากได้เฉพาะตอน Lock: OFF
+	-- ปุ่มเปิด-ปิด UI: ลากได้เฉพาะตอน Lock: OFF แต่กดเปิด-ปิดได้แม้ตอน Lock: ON
 	MakeDraggableButton(ToggleBtn, ToggleFrame, function()
 		return not toggleLocked
 	end, function()
