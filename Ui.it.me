@@ -112,13 +112,11 @@ local UiScaleInst = Create("UIScale", {
 	Scale = 1,
 })
 
--- สถานะปุ่มลอย: ล็อกเฉพาะปุ่มเปิด-ปิด และซ่อนทั้ง 2 ปุ่มพร้อมกัน
+-- สถานะปุ่มลอย: ล็อกเฉพาะปุ่มเปิด-ปิด, ส่วนปุ่มล็อกลากได้เสมอ
 local toggleLocked = false
 local floatingButtonsHidden = false
-local onLockStateChanged = nil
-local onFloatingVisibilityChanged = nil
 
--- ปุ่ม Toggle ลอยสำหรับเปิด-ปิด UI (เลื่อนได้ ยกเว้นตอนถูกปุ่มล็อกล็อกไว้)
+-- ปุ่ม Toggle ลอยสำหรับเปิด-ปิด UI (ลากได้ ยกเว้นตอนถูกล็อก)
 local ToggleFrame = Create("Frame", {
 	Name = "MelX_Toggle",
 	Parent = ScreenGui,
@@ -141,62 +139,32 @@ local ToggleBtn = Create("TextButton", {
 	TextSize = 12,
 	ZIndex = 61,
 })
-MakeDraggable(ToggleFrame, ToggleFrame, function()
-	return not toggleLocked
-end)
+MakeDraggable(ToggleFrame, ToggleFrame, function() return not toggleLocked end)
 
--- ปุ่มล็อก Toggle ลอย (เป็นปุ่ม Toggle เลื่อนได้เสมอ ไม่ว่าเปิดหรือปิด)
-local LockFrame = Create("Frame", {
-	Name = "MelX_Lock",
+-- ปุ่มล็อก Toggle (เป็นปุ่ม Toggle แยกข้างกัน ลากได้เสมอไม่ว่าล็อกเปิดหรือปิด)
+local LockToggleFrame = Create("Frame", {
+	Name = "MelX_LockToggle",
 	Parent = ScreenGui,
 	BackgroundColor3 = Theme.Sidebar,
-	Position = UDim2.new(0, 16, 0.5, 26),
-	Size = UDim2.new(0, 108, 0, 34),
+	Position = UDim2.new(0, 130, 0.5, -20),
+	Size = UDim2.new(0, 84, 0, 38),
 	ZIndex = 60,
 }, {
 	Corner(12),
 	Stroke(Theme.Accent2, 1.4),
 })
 
-local LockBtn = Create("TextButton", {
-	Parent = LockFrame,
+local LockToggleBtn = Create("TextButton", {
+	Parent = LockToggleFrame,
 	BackgroundTransparency = 1,
 	Size = UDim2.new(1, 0, 1, 0),
 	Font = Enum.Font.GothamBold,
 	Text = "🔓 Lock: OFF",
-	TextColor3 = Theme.Accent2,
+	TextColor3 = Theme.SubText,
 	TextSize = 11,
 	ZIndex = 61,
 })
-MakeDraggable(LockFrame, LockFrame)
-
-local function ApplyLockState(locked)
-	toggleLocked = locked == true
-	LockBtn.Text = toggleLocked and "🔒 Lock: ON" or "🔓 Lock: OFF"
-	LockBtn.TextColor3 = toggleLocked and Theme.Success or Theme.Accent2
-	for _, child in ipairs(ToggleFrame:GetChildren()) do
-		if child:IsA("UIStroke") then
-			child.Color = toggleLocked and Theme.Success or Theme.Accent
-		end
-	end
-	if onLockStateChanged then
-		pcall(onLockStateChanged, toggleLocked)
-	end
-end
-
-local function ApplyFloatingButtonsHidden(hidden)
-	floatingButtonsHidden = hidden == true
-	local show = not floatingButtonsHidden
-	ToggleFrame.Visible = show
-	LockFrame.Visible = show
-	if onFloatingVisibilityChanged then
-		pcall(onFloatingVisibilityChanged, floatingButtonsHidden)
-	end
-end
-
-LockBtn.MouseButton1Click:Connect(function()
-	ApplyLockState(not toggleLocked)
-end)
+MakeDraggable(LockToggleFrame, LockToggleFrame)
 
 -- Notification Container
 local NotifyContainer = Create("Frame", {
@@ -326,6 +294,8 @@ function MelX:CreateWindow(config)
 	local uiVisible = true
 	local isBindingKey = false
 	local onKeybindChanged = nil
+	local onLockChanged = nil
+	local onHideFloatingChanged = nil
 	local fpsCount, fpsValue, fpsLast = 0, 0, os.clock()
 
 	local fpsConn = RunService.Heartbeat:Connect(function()
@@ -346,8 +316,32 @@ function MelX:CreateWindow(config)
 		ToggleBtn.TextColor3 = uiVisible and Theme.Accent or Theme.Accent2
 	end
 
+	local function SetToggleLocked(state)
+		toggleLocked = state == true
+		LockToggleBtn.Text = toggleLocked and "🔒 Lock: ON" or "🔓 Lock: OFF"
+		LockToggleBtn.TextColor3 = toggleLocked and Theme.Success or Theme.SubText
+		Tween(ToggleFrame, { BackgroundColor3 = toggleLocked and Theme.ElementHov or Theme.Sidebar })
+		if onLockChanged then
+			pcall(onLockChanged, toggleLocked)
+		end
+	end
+
+	local function SetFloatingButtonsHidden(state)
+		floatingButtonsHidden = state == true
+		local show = not floatingButtonsHidden
+		ToggleFrame.Visible = show
+		LockToggleFrame.Visible = show
+		if onHideFloatingChanged then
+			pcall(onHideFloatingChanged, floatingButtonsHidden)
+		end
+	end
+
 	ToggleBtn.MouseButton1Click:Connect(function()
 		SetVisible(not uiVisible)
+	end)
+
+	LockToggleBtn.MouseButton1Click:Connect(function()
+		SetToggleLocked(not toggleLocked)
 	end)
 
 	local keyConn = UserInputService.InputBegan:Connect(function(input, gp)
@@ -558,7 +552,7 @@ function MelX:CreateWindow(config)
 					Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8), Size = UDim2.new(0, 16, 0, 16),
 				}, { Corner(8) })
 				local function Set(val)
-					state = val
+					state = val == true
 					Tween(pill, { BackgroundColor3 = state and Theme.Accent or Color3.fromRGB(60, 60, 85) })
 					Tween(knob, { Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8) })
 					if opt.Callback then pcall(opt.Callback, state) end
@@ -726,7 +720,7 @@ function MelX:CreateWindow(config)
 			end
 		end)
 
-		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทยทุกฟังก์ชัน + ซ่อนปุ่มลอย)
+		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทยทุกฟังก์ชัน + ปุ่มล็อก/ซ่อนปุ่มลอย)
 		SettingsTab:CreateSection("Interface (ต้นฉบับ)")
 		SettingsTab:CreateSlider({
 			Name = "UI Scale / ขนาดเมนู",
@@ -758,15 +752,27 @@ function MelX:CreateWindow(config)
 				InfoInterval = v
 			end,
 		})
+
 		SettingsTab:CreateSection("Floating Buttons / ปุ่มลอย")
-		local hideFloatingToggle = SettingsTab:CreateToggle({
-			Name = "Hide Toggle & Lock Buttons / ซ่อนปุ่มเปิด-ปิดและปุ่มล็อก",
-			CurrentValue = floatingButtonsHidden,
+		local lockSettingToggle = SettingsTab:CreateToggle({
+			Name = "Lock Toggle Position / ล็อกตำแหน่งปุ่มเปิด-ปิด",
+			CurrentValue = toggleLocked,
 			Callback = function(v)
-				ApplyFloatingButtonsHidden(v)
+				SetToggleLocked(v)
 			end,
 		})
-		onFloatingVisibilityChanged = function(hidden)
+		onLockChanged = function(locked)
+			lockSettingToggle:Set(locked)
+		end
+
+		local hideFloatingToggle = SettingsTab:CreateToggle({
+			Name = "Hide Floating Buttons / ซ่อนปุ่มเปิด-ปิดและปุ่มล็อก",
+			CurrentValue = floatingButtonsHidden,
+			Callback = function(v)
+				SetFloatingButtonsHidden(v)
+			end,
+		})
+		onHideFloatingChanged = function(hidden)
 			hideFloatingToggle:Set(hidden)
 		end
 
