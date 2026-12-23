@@ -140,7 +140,7 @@ local NotifyContainer = Create("Frame", {
 	Size = UDim2.new(0, 260, 0, 300),
 	AnchorPoint = Vector2.new(0, 1),
 }, {
-	Create("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8) }),
+	Create("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 
 function MelX:Notify(options)
@@ -372,7 +372,7 @@ function MelX:CreateWindow(config)
 		}, {
 			Corner(12),
 			Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
-			Create("UIListLayout", { Padding = UDim.new(0, 6) }),
+			Create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 
 		local PageContainer = Create("Frame", {
@@ -447,14 +447,14 @@ function MelX:CreateWindow(config)
 				}, {
 					Corner(10),
 					Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
-					Create("UIListLayout", { Padding = UDim.new(0, 4) }),
+					Create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 				})
 				local t = Create("TextLabel", {
-					Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 16),
+					Parent = frame, LayoutOrder = 1, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 16),
 					Font = Enum.Font.GothamBold, Text = opt.Title or "Title", TextColor3 = Theme.Accent, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
 				})
 				local c = Create("TextLabel", {
-					Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+					Parent = frame, LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
 					Font = Enum.Font.Gotham, Text = opt.Content or "", TextColor3 = Theme.SubText, TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 				})
 				return {
@@ -591,7 +591,6 @@ function MelX:CreateWindow(config)
 				end
 
 				slotBtn.MouseButton1Click:Connect(function()
-					-- กดคลิกเพื่อล้างปุ่มเก่าและเริ่มรอปุ่มใหม่ (กดซ้ำได้ตลอด)
 					isBindingKey = true
 					RefreshSlot(nil, true)
 					if opt.OnListening then pcall(opt.OnListening) end
@@ -620,7 +619,7 @@ function MelX:CreateWindow(config)
 		local SettingsTab = CreateTabInternal("Settings", 2)
 		SelectTab("Home")
 
-		-- เนื้อหา Home (ลำดับชัดเจน: Device & Executor -> Character & CFrame + Copy -> Server & FPS)
+		-- เนื้อหา Home
 		HomeTab:CreateSection("Device & Executor")
 		HomeTab:CreateParagraph({
 			Title = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")",
@@ -661,7 +660,7 @@ function MelX:CreateWindow(config)
 			end
 		end)
 
-		-- เนื้อหา Settings (ตามต้นฉบับทุกอย่าง ยกเว้นสไตล์)
+		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทยครบ)
 		SettingsTab:CreateSection("Interface (ต้นฉบับ)")
 		SettingsTab:CreateSlider({
 			Name = "UI Scale / ขนาดเมนู",
@@ -685,7 +684,7 @@ function MelX:CreateWindow(config)
 			end,
 		})
 		SettingsTab:CreateSlider({
-			Name = "Refresh Interval (s)",
+			Name = "Refresh Interval / รอบการรีเฟรช (s)",
 			Range = { 0.2, 5 },
 			Increment = 0.1,
 			CurrentValue = InfoInterval,
@@ -738,11 +737,16 @@ function MelX:CreateWindow(config)
 			end
 		end)
 
-		-- ผู้สร้างสร้างแท็บเพิ่มต่อจาก Home (1) และ Settings (2) ได้ตามปกติ
+		local extraTabOrder = 2
 		function Window:CreateTab(tabName)
 			if tabName == "Home" then return HomeTab end
 			if tabName == "Settings" then return SettingsTab end
-			return CreateTabInternal(tabName, 10 + #TabContainer:GetChildren())
+			extraTabOrder += 1
+			local tabApi = CreateTabInternal(tabName, extraTabOrder)
+			if ActiveTabName then
+				SelectTab(ActiveTabName)
+			end
+			return tabApi
 		end
 
 		print("Ui MelX Ready")
