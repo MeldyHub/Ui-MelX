@@ -1,6 +1,6 @@
 -- =========================================================================
---  MelX UI Library (Cute Cyber Edition + Floating Toggle + Key + Telemetry)
---  Full unedited library with exact CFrame clipboard format requested
+--  MelX UI Library (Cute Cyber Edition - Full Single File)
+--  Tab 1: Home (Always) | Tab 2: Settings (Always, Original Logic)
 -- =========================================================================
 print("รอ ui MelX")
 
@@ -11,6 +11,7 @@ local Stats = game:GetService("Stats")
 local MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
 local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
@@ -76,7 +77,7 @@ local function MakeDraggable(dragHandle, targetFrame)
 		end
 	end)
 	dragHandle.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch then
 			dragInput = input
 		end
 	end)
@@ -100,7 +101,13 @@ local ScreenGui = Create("ScreenGui", {
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
 
--- ปุ่ม Toggle ลอยสำหรับเปิด-ปิด UI (มีตั้งแต่ต้น)
+local UiScaleInst = Create("UIScale", {
+	Name = "MelXScale",
+	Parent = ScreenGui,
+	Scale = 1,
+})
+
+-- ปุ่ม Toggle ลอยสำหรับเปิด-ปิด UI
 local ToggleFrame = Create("Frame", {
 	Name = "MelX_Toggle",
 	Parent = ScreenGui,
@@ -118,7 +125,7 @@ local ToggleBtn = Create("TextButton", {
 	BackgroundTransparency = 1,
 	Size = UDim2.new(1, 0, 1, 0),
 	Font = Enum.Font.GothamBold,
-	Text = "✦ MelX UI",
+	Text = "✦ Hide UI",
 	TextColor3 = Theme.Accent,
 	TextSize = 12,
 	ZIndex = 61,
@@ -140,6 +147,10 @@ function MelX:Notify(options)
 	local title = options.Title or "MelX"
 	local content = options.Content or ""
 	local duration = options.Duration or 4
+
+	pcall(function()
+		StarterGui:SetCore("SendNotification", { Title = title, Text = content, Duration = duration })
+	end)
 
 	local card = Create("Frame", {
 		Parent = NotifyContainer,
@@ -170,7 +181,7 @@ function MelX:Notify(options)
 end
 
 -- =========================================================================
---  โมดูลระบบจากต้นฉบับ (เช็คเครื่อง/ตัวรัน, FPS, Ping, ตำแหน่ง & CFrame)
+--  Diagnostics (จากต้นฉบับ)
 -- =========================================================================
 MelX.Diagnostics = {}
 
@@ -239,6 +250,11 @@ function MelX:CreateWindow(config)
 	local ToggleKey = config.ToggleUIKeybind or Enum.KeyCode.LeftControl
 	local KeySystem = config.KeySystem == true
 	local KeySettings = config.KeySettings or {}
+	local UiScale = tonumber(config.UiScale) or 1
+	local HideTitleLogo = config.HideTitleLogo == true
+	local InfoInterval = tonumber(config.InfoInterval) or 1
+
+	UiScaleInst.Scale = UiScale
 
 	local activeTargetFrame = nil
 	local uiVisible = true
@@ -299,14 +315,26 @@ function MelX:CreateWindow(config)
 				BackgroundColor3 = Theme.Sidebar, BorderSizePixel = 0,
 				Position = UDim2.new(0, 0, 1, -12), Size = UDim2.new(1, 0, 0, 12),
 			}),
-			Create("TextLabel", {
-				BackgroundTransparency = 1, Position = UDim2.new(0, 18, 0, 6), Size = UDim2.new(0.75, 0, 0, 20),
-				Font = Enum.Font.GothamBold, Text = "✦ " .. Title, TextColor3 = Theme.Accent, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
-			}),
-			Create("TextLabel", {
-				BackgroundTransparency = 1, Position = UDim2.new(0, 18, 0, 26), Size = UDim2.new(0.75, 0, 0, 14),
-				Font = Enum.Font.Gotham, Text = SubTitle, TextColor3 = Theme.SubText, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
-			}),
+		})
+
+		local TitleLogo = Create("ImageLabel", {
+			Name = "TitleLogo",
+			Parent = TopBar,
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, 14, 0.5, -13),
+			Size = UDim2.new(0, 26, 0, 26),
+			Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(LocalPlayer.UserId) .. "&w=150&h=150",
+			Visible = not HideTitleLogo,
+		}, { Corner(8), Stroke(Theme.Accent, 1) })
+
+		local textOffset = HideTitleLogo and 18 or 48
+		local TitleLabel = Create("TextLabel", {
+			Parent = TopBar, BackgroundTransparency = 1, Position = UDim2.new(0, textOffset, 0, 6), Size = UDim2.new(0.75, 0, 0, 20),
+			Font = Enum.Font.GothamBold, Text = "✦ " .. Title, TextColor3 = Theme.Accent, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		local SubTitleLabel = Create("TextLabel", {
+			Parent = TopBar, BackgroundTransparency = 1, Position = UDim2.new(0, textOffset, 0, 26), Size = UDim2.new(0.75, 0, 0, 14),
+			Font = Enum.Font.Gotham, Text = SubTitle, TextColor3 = Theme.SubText, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
 		})
 		MakeDraggable(TopBar, MainFrame)
 
@@ -333,65 +361,70 @@ function MelX:CreateWindow(config)
 			Position = UDim2.new(0, 168, 0, 56), Size = UDim2.new(1, -178, 1, -66),
 		})
 
-		local EmptyLabel = Create("TextLabel", {
-			Parent = PageContainer, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0),
-			Font = Enum.Font.Gotham,
-			Text = "✧ MelX UI Ready ✧\n(UI เปล่าๆ — ยังไม่ได้เพิ่มปุ่ม/แท็บ)\nกดปุ่ม ✦ Hide UI หรือ " .. ToggleKey.Name .. " เพื่อพับเก็บได้",
-			TextColor3 = Theme.SubText, TextSize = 13, TextWrapped = true,
-		})
-
 		local Window = {}
-		local FirstTab = true
+		local Tabs = {}
+		local ActiveTabName = nil
 
-		function Window:CreateTab(tabName)
-			EmptyLabel.Visible = false
+		local function SelectTab(tabName)
+			ActiveTabName = tabName
+			for name, entry in pairs(Tabs) do
+				local isSelected = (name == tabName)
+				entry.Page.Visible = isSelected
+				Tween(entry.Button, {
+					BackgroundColor3 = isSelected and Theme.ElementHov or Theme.Element,
+					TextColor3 = isSelected and Theme.Accent or Theme.SubText,
+				})
+			end
+		end
+
+		local function CreateTabInternal(tabName, layoutOrder)
+			if Tabs[tabName] then return Tabs[tabName].Api end
 
 			local TabBtn = Create("TextButton", {
+				Name = "Tab_" .. tabName,
 				Parent = TabContainer,
-				BackgroundColor3 = FirstTab and Theme.ElementHov or Theme.Element,
+				LayoutOrder = layoutOrder,
+				BackgroundColor3 = Theme.Element,
 				Size = UDim2.new(1, 0, 0, 34),
 				Font = Enum.Font.GothamSemibold,
-				Text = "  " .. (tabName or "Tab"),
-				TextColor3 = FirstTab and Theme.Accent or Theme.SubText,
+				Text = "  " .. tabName,
+				TextColor3 = Theme.SubText,
 				TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
 			}, { Corner(10) })
 
 			local Page = Create("ScrollingFrame", {
+				Name = "Page_" .. tabName,
 				Parent = PageContainer, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0),
-				ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Accent2, Visible = FirstTab,
+				ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Accent2, Visible = false,
 				CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			}, {
-				Create("UIListLayout", { Padding = UDim.new(0, 8) }),
+				Create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 				Create("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 10) }),
 			})
 
 			TabBtn.MouseButton1Click:Connect(function()
-				for _, child in ipairs(PageContainer:GetChildren()) do
-					if child:IsA("ScrollingFrame") then child.Visible = false end
-				end
-				for _, btn in ipairs(TabContainer:GetChildren()) do
-					if btn:IsA("TextButton") then
-						Tween(btn, { BackgroundColor3 = Theme.Element, TextColor3 = Theme.SubText })
-					end
-				end
-				Page.Visible = true
-				Tween(TabBtn, { BackgroundColor3 = Theme.ElementHov, TextColor3 = Theme.Accent })
+				SelectTab(tabName)
 			end)
 
-			FirstTab = false
-			local Tab = {}
+			local orderCounter = 0
+			local function NextOrder()
+				orderCounter += 1
+				return orderCounter
+			end
 
-			function Tab:CreateSection(name)
+			local Api = {}
+
+			function Api:CreateSection(name)
 				return Create("TextLabel", {
-					Parent = Page, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22),
+					Parent = Page, LayoutOrder = NextOrder(), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22),
 					Font = Enum.Font.GothamBold, Text = "  ◦ " .. (name or "Section"),
 					TextColor3 = Theme.Accent2, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
 				})
 			end
 
-			function Tab:CreateParagraph(opt)
+			function Api:CreateParagraph(opt)
 				local frame = Create("Frame", {
-					Parent = Page, BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 56), AutomaticSize = Enum.AutomaticSize.Y,
+					Parent = Page, LayoutOrder = NextOrder(), BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 56), AutomaticSize = Enum.AutomaticSize.Y,
 				}, {
 					Corner(10),
 					Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
@@ -413,19 +446,19 @@ function MelX:CreateWindow(config)
 				}
 			end
 
-			function Tab:CreateButton(opt)
+			function Api:CreateButton(opt)
 				local btn = Create("TextButton", {
-					Parent = Page, BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 38),
+					Parent = Page, LayoutOrder = NextOrder(), BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 38),
 					Font = Enum.Font.GothamSemibold, Text = opt.Name or "Button", TextColor3 = Theme.Text, TextSize = 13,
 				}, { Corner(10), Stroke(Theme.Stroke, 1) })
 				btn.MouseButton1Click:Connect(function() if opt.Callback then pcall(opt.Callback) end end)
 				return btn
 			end
 
-			function Tab:CreateToggle(opt)
+			function Api:CreateToggle(opt)
 				local state = opt.CurrentValue == true
 				local holder = Create("TextButton", {
-					Parent = Page, BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 38), Text = "",
+					Parent = Page, LayoutOrder = NextOrder(), BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 38), Text = "",
 				}, { Corner(10), Stroke(Theme.Stroke, 1) })
 				Create("TextLabel", {
 					Parent = holder, BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 0), Size = UDim2.new(1, -66, 1, 0),
@@ -449,67 +482,176 @@ function MelX:CreateWindow(config)
 				return { Set = function(_, v) Set(v) end }
 			end
 
-			return Tab
+			function Api:CreateSlider(opt)
+				local min, max = (opt.Range and opt.Range[1]) or 0, (opt.Range and opt.Range[2]) or 100
+				local inc = opt.Increment or 0.05
+				local val = math.clamp(opt.CurrentValue or min, min, max)
+				local suffix = opt.Suffix or ""
+
+				local holder = Create("Frame", {
+					Parent = Page, LayoutOrder = NextOrder(), BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 52),
+				}, { Corner(10), Stroke(Theme.Stroke, 1) })
+
+				local label = Create("TextLabel", {
+					Parent = holder, BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 6), Size = UDim2.new(1, -24, 0, 18),
+					Font = Enum.Font.GothamSemibold, Text = (opt.Name or "Slider") .. " : " .. tostring(val) .. suffix,
+					TextColor3 = Theme.Text, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+				})
+
+				local bar = Create("Frame", {
+					Parent = holder, BackgroundColor3 = Color3.fromRGB(60, 60, 85),
+					Position = UDim2.new(0, 12, 0, 32), Size = UDim2.new(1, -24, 0, 8),
+				}, { Corner(4) })
+
+				local fill = Create("Frame", {
+					Parent = bar, BackgroundColor3 = Theme.Accent,
+					Size = UDim2.new((val - min) / math.max(max - min, 0.0001), 0, 1, 0),
+				}, { Corner(4) })
+
+				local dragging = false
+				local function Update(x)
+					local pct = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+					val = math.floor((min + (max - min) * pct) / inc + 0.5) * inc
+					val = math.clamp(val, min, max)
+					fill.Size = UDim2.new((val - min) / math.max(max - min, 0.0001), 0, 1, 0)
+					label.Text = (opt.Name or "Slider") .. " : " .. string.format("%.2f", val) .. suffix
+					if opt.Callback then pcall(opt.Callback, val) end
+				end
+
+				bar.InputBegan:Connect(function(i)
+					if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+						dragging = true
+						Update(i.Position.X)
+					end
+				end)
+				UserInputService.InputEnded:Connect(function(i)
+					if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+						dragging = false
+					end
+				end)
+				UserInputService.InputChanged:Connect(function(i)
+					if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+						Update(i.Position.X)
+					end
+				end)
+			end
+
+			Tabs[tabName] = { Button = TabBtn, Page = Page, Api = Api }
+			return Api
 		end
 
-		-- ฟังก์ชันดึงระบบเช็คเครื่อง/FPS/Ping/CFrame จากต้นฉบับมาใส่ใน Tab ที่ผู้สร้างเลือก
-		function Window:MountOriginalDiagnostics(tab, interval)
-			interval = interval or 1
-			tab:CreateSection("Device & Executor")
-			tab:CreateParagraph({
-				Title = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")",
-				Content = table.concat({
-					"Device / เครื่อง: " .. MelX.Diagnostics.GetDeviceType(),
-					"Executor / ตัวรัน: " .. MelX.Diagnostics.GetExecutor(),
-					"UserId: " .. tostring(LocalPlayer.UserId),
-					"Account age: " .. tostring(LocalPlayer.AccountAge) .. " days",
-				}, "\n"),
-			})
+		-- ล็อกแท็บ 1 = Home และแท็บ 2 = Settings เสมอ
+		local HomeTab = CreateTabInternal("Home", 1)
+		local SettingsTab = CreateTabInternal("Settings", 2)
+		SelectTab("Home")
 
-			tab:CreateSection("Character & CFrame")
-			local charBox = tab:CreateParagraph({ Title = "Live Character", Content = "-" })
+		-- เนื้อหา Home (ลำดับชัดเจน: Device & Executor -> Character & CFrame + Copy -> Server & FPS)
+		HomeTab:CreateSection("Device & Executor")
+		HomeTab:CreateParagraph({
+			Title = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")",
+			Content = table.concat({
+				"Device / เครื่อง: " .. MelX.Diagnostics.GetDeviceType(),
+				"Executor / ตัวรัน: " .. MelX.Diagnostics.GetExecutor(),
+				"UserId: " .. tostring(LocalPlayer.UserId),
+				"Account age: " .. tostring(LocalPlayer.AccountAge) .. " days",
+			}, "\n"),
+		})
 
-			tab:CreateSection("Server & FPS")
-			local serverBox = tab:CreateParagraph({
-				Title = "Place " .. tostring(game.PlaceId),
-				Content = "JobId: " .. (game.JobId ~= "" and game.JobId or "-"),
-			})
-
-			tab:CreateButton({
-				Name = "Copy CFrame (คัดลอกพิกัด CFrame)",
-				Callback = function()
-					local _, cf = MelX.Diagnostics.GetCharacterCFrameText()
-					local formatted = MelX.Diagnostics.FormatCFrameCopy(cf)
-					if setclipboard then
-						setclipboard(formatted)
-						MelX:Notify({ Title = "MelX", Content = "คัดลอกแล้ว: " .. formatted, Duration = 4 })
-					else
-						MelX:Notify({ Title = "MelX", Content = formatted, Duration = 5 })
-					end
-				end,
-			})
-
-			task.spawn(function()
-				local ok, data = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
-				if ok and data and data.Name then
-					serverBox:Set({ Title = data.Name })
+		HomeTab:CreateSection("Character & CFrame")
+		local charBox = HomeTab:CreateParagraph({ Title = "Live Character", Content = "-" })
+		HomeTab:CreateButton({
+			Name = "Copy CFrame (คัดลอกพิกัด CFrame)",
+			Callback = function()
+				local _, cf = MelX.Diagnostics.GetCharacterCFrameText()
+				local formatted = MelX.Diagnostics.FormatCFrameCopy(cf)
+				if setclipboard then
+					setclipboard(formatted)
+					MelX:Notify({ Title = "MelX", Content = "คัดลอกแล้ว: " .. formatted, Duration = 4 })
+				else
+					MelX:Notify({ Title = "MelX", Content = formatted, Duration = 5 })
 				end
-			end)
+			end,
+		})
 
-			task.spawn(function()
-				while ScreenGui.Parent do
-					local charText = MelX.Diagnostics.GetCharacterCFrameText()
-					charBox:Set({ Content = charText })
-					serverBox:Set({
-						Content = table.concat({
-							("FPS: %d | Ping: %d ms"):format(fpsValue, MelX.Diagnostics.GetPing()),
-							("Players: %d / %d"):format(#Players:GetPlayers(), Players.MaxPlayers),
-							("PlaceId: %s"):format(tostring(game.PlaceId)),
-						}, "\n"),
-					})
-					task.wait(interval)
+		HomeTab:CreateSection("Server & FPS")
+		local serverBox = HomeTab:CreateParagraph({
+			Title = "Place " .. tostring(game.PlaceId),
+			Content = "JobId: " .. (game.JobId ~= "" and game.JobId or "-"),
+		})
+
+		task.spawn(function()
+			local ok, data = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
+			if ok and data and data.Name then
+				serverBox:Set({ Title = data.Name })
+			end
+		end)
+
+		-- เนื้อหา Settings (ตามต้นฉบับทุกอย่าง ยกเว้นสไตล์)
+		SettingsTab:CreateSection("Interface (ต้นฉบับ)")
+		SettingsTab:CreateSlider({
+			Name = "UI Scale / ขนาดเมนู",
+			Range = { 0.6, 1.25 },
+			Increment = 0.05,
+			CurrentValue = UiScale,
+			Callback = function(v)
+				UiScale = v
+				UiScaleInst.Scale = v
+			end,
+		})
+		SettingsTab:CreateToggle({
+			Name = "Hide Title Logo / ซ่อนโลโก้หัวเมนู",
+			CurrentValue = HideTitleLogo,
+			Callback = function(v)
+				HideTitleLogo = v
+				TitleLogo.Visible = not v
+				local offset = v and 18 or 48
+				TitleLabel.Position = UDim2.new(0, offset, 0, 6)
+				SubTitleLabel.Position = UDim2.new(0, offset, 0, 26)
+			end,
+		})
+		SettingsTab:CreateSlider({
+			Name = "Refresh Interval (s)",
+			Range = { 0.2, 5 },
+			Increment = 0.1,
+			CurrentValue = InfoInterval,
+			Callback = function(v)
+				InfoInterval = v
+			end,
+		})
+		SettingsTab:CreateSection("Menu Key & Cleanup")
+		SettingsTab:CreateParagraph({
+			Title = "Toggle Keybind",
+			Content = "Current Key: " .. ToggleKey.Name .. " (หรือใช้ปุ่มลอย Hide/Open UI)",
+		})
+		SettingsTab:CreateButton({
+			Name = "Unload UI / ปิดไลบรารี",
+			Callback = function()
+				if type(environment.MelXUnload) == "function" then
+					environment.MelXUnload()
 				end
-			end)
+			end,
+		})
+
+		task.spawn(function()
+			while ScreenGui.Parent do
+				local charText = MelX.Diagnostics.GetCharacterCFrameText()
+				charBox:Set({ Content = charText })
+				serverBox:Set({
+					Content = table.concat({
+						("FPS: %d | Ping: %d ms"):format(fpsValue, MelX.Diagnostics.GetPing()),
+						("Players: %d / %d"):format(#Players:GetPlayers(), Players.MaxPlayers),
+						("PlaceId: %s"):format(tostring(game.PlaceId)),
+					}, "\n"),
+				})
+				task.wait(InfoInterval)
+			end
+		end)
+
+		-- ผู้สร้างสร้างแท็บเพิ่มต่อจาก Home (1) และ Settings (2) ได้ตามปกติ
+		function Window:CreateTab(tabName)
+			if tabName == "Home" then return HomeTab end
+			if tabName == "Settings" then return SettingsTab end
+			return CreateTabInternal(tabName, 10 + #TabContainer:GetChildren())
 		end
 
 		print("Ui MelX Ready")
