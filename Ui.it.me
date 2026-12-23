@@ -1,5 +1,6 @@
 -- =========================================================================
 --  MelX UI Library (Cute Cyber Edition + Floating Toggle + Key + Telemetry)
+--  Full unedited library with exact CFrame clipboard format requested
 -- =========================================================================
 print("รอ ui MelX")
 
@@ -211,13 +212,21 @@ function MelX.Diagnostics.GetCharacterCFrameText()
 	local text = table.concat({
 		("Health / เลือด: %d / %d"):format(math.floor(hum.Health), math.floor(hum.MaxHealth)),
 		("Speed / ความเร็ว: %d | Jump: %d"):format(math.floor(hum.WalkSpeed), math.floor(jump)),
-		("Pos: %.1f, %.1f, %.1f"):format(p.X, p.Y, p.Z),
-		("CFrame: %.2f, %.2f, %.2f (Rot: %.0f°, %.0f°, %.0f°)"):format(
+		("Pos: %.3f, %.3f, %.3f"):format(p.X, p.Y, p.Z),
+		("CFrame: %.3f, %.3f, %.3f (Rot: %.0f°, %.0f°, %.0f°)"):format(
 			p.X, p.Y, p.Z, math.deg(rx), math.deg(ry), math.deg(rz)
 		),
 		("State / สถานะ: %s"):format(hum:GetState().Name),
 	}, "\n")
 	return text, cf
+end
+
+function MelX.Diagnostics.FormatCFrameCopy(cf)
+	local posStr = cf and ("%.3f, %.3f, %.3f"):format(cf.X, cf.Y, cf.Z) or "0.000, 0.000, 0.000"
+	return ("LocalPlayer.%s.CFrame.new(%s) = LocalPlayer.%s.CFrame.new(%s)"):format(
+		LocalPlayer.Name, posStr,
+		LocalPlayer.Name, posStr
+	)
 end
 
 -- =========================================================================
@@ -470,9 +479,12 @@ function MelX:CreateWindow(config)
 				Name = "Copy CFrame (คัดลอกพิกัด CFrame)",
 				Callback = function()
 					local _, cf = MelX.Diagnostics.GetCharacterCFrameText()
-					if cf and setclipboard then
-						setclipboard(("CFrame.new(%.3f, %.3f, %.3f)"):format(cf.X, cf.Y, cf.Z))
-						MelX:Notify({ Title = "MelX", Content = "คัดลอก CFrame แล้ว", Duration = 3 })
+					local formatted = MelX.Diagnostics.FormatCFrameCopy(cf)
+					if setclipboard then
+						setclipboard(formatted)
+						MelX:Notify({ Title = "MelX", Content = "คัดลอกแล้ว: " .. formatted, Duration = 4 })
+					else
+						MelX:Notify({ Title = "MelX", Content = formatted, Duration = 5 })
 					end
 				end,
 			})
