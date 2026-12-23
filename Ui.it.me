@@ -1,0 +1,598 @@
+-- =========================================================================
+--  MelX UI Library (Cute Cyber Edition)
+--  API Style: Rayfield-like + Built-in Key System
+-- =========================================================================
+print("รอ ui MelX")
+
+local MelX = {}
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- ธีมไฮเทค เรียบง่าย น่ารัก (Cute Pastel Cyber)
+local Theme = {
+    Background = Color3.fromRGB(22, 22, 34),      -- พื้นหลังกรมท่าอมม่วงเข้ม
+    Sidebar    = Color3.fromRGB(28, 28, 44),      -- แถบซ้าย
+    Element    = Color3.fromRGB(36, 36, 56),      -- พื้นหลังปุ่ม/กล่อง
+    ElementHov = Color3.fromRGB(46, 46, 72),      -- ตอนเอาเมาส์ชี้
+    Accent     = Color3.fromRGB(130, 220, 255),   -- ฟ้านีออนพาสเทล (ไฮไลท์หลัก)
+    Accent2    = Color3.fromRGB(255, 165, 225),   -- ชมพูพาสเทล (ไฮไลท์รอง)
+    Text       = Color3.fromRGB(245, 245, 255),   -- สีตัวหนังสือหลัก
+    SubText    = Color3.fromRGB(170, 175, 200),   -- สีตัวหนังสือรอง
+    Stroke     = Color3.fromRGB(70, 75, 110),     -- สีเส้นขอบ
+    Success    = Color3.fromRGB(120, 255, 180),
+    Error      = Color3.fromRGB(255, 120, 140),
+}
+
+-- Helper Functions
+local function GetGuiParent()
+    local ok, hui = pcall(function() return gethui() end)
+    if ok and typeof(hui) == "Instance" then return hui end
+    return CoreGui
+end
+
+local function Create(class, props, children)
+    local inst = Instance.new(class)
+    for k, v in pairs(props or {}) do inst[k] = v end
+    for _, c in ipairs(children or {}) do c.Parent = inst end
+    return inst
+end
+
+local function Corner(radius)
+    return Create("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+local function Stroke(color, thickness)
+    return Create("UIStroke", { Color = color or Theme.Stroke, Thickness = thickness or 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+local function Tween(obj, props, time)
+    TweenService:Create(obj, TweenInfo.new(time or 0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props):Play()
+end
+
+local function MakeDraggable(dragHandle, targetFrame)
+    local dragging, dragInput, dragStart, startPos
+    dragHandle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = targetFrame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    dragHandle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+-- ScreenGui หลัก
+local ScreenGui = Create("ScreenGui", {
+    Name = "MelX_UI",
+    Parent = GetGuiParent(),
+    ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+})
+
+-- Notification Container
+local NotifyContainer = Create("Frame", {
+    Parent = ScreenGui,
+    BackgroundTransparency = 1,
+    Position = UDim2.new(1, -280, 1, -20),
+    Size = UDim2.new(0, 260, 0, 300),
+    AnchorPoint = Vector2.new(0, 1),
+}, {
+    Create("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8) })
+})
+
+function MelX:Notify(options)
+    local title = options.Title or "MelX"
+    local content = options.Content or ""
+    local duration = options.Duration or 4
+
+    local card = Create("Frame", {
+        Parent = NotifyContainer,
+        BackgroundColor3 = Theme.Background,
+        Size = UDim2.new(1, 0, 0, 0),
+        ClipsDescendants = true,
+    }, {
+        Corner(12),
+        Stroke(Theme.Accent, 1.2),
+        Create("TextLabel", {
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 12, 0, 8),
+            Size = UDim2.new(1, -24, 0, 18),
+            Font = Enum.Font.GothamBold,
+            Text = title,
+            TextColor3 = Theme.Accent,
+            TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }),
+        Create("TextLabel", {
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 12, 0, 28),
+            Size = UDim2.new(1, -24, 0, 32),
+            Font = Enum.Font.Gotham,
+            Text = content,
+            TextColor3 = Theme.Text,
+            TextSize = 12,
+            TextWrapped = true,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Top,
+        }),
+    })
+
+    Tween(card, { Size = UDim2.new(1, 0, 0, 66) }, 0.25)
+    task.delay(duration, function()
+        Tween(card, { Size = UDim2.new(1, 0, 0, 0) }, 0.25)
+        task.wait(0.28)
+        card:Destroy()
+    end)
+end
+
+-- =========================================================================
+--  CreateWindow (Main API)
+-- =========================================================================
+function MelX:CreateWindow(config)
+    config = config or {}
+    local Title = config.Name or "MelX Hub"
+    local SubTitle = config.SubTitle or "Cute Cyber UI"
+    local ToggleKey = config.ToggleUIKeybind or Enum.KeyCode.LeftControl
+    local KeySystem = config.KeySystem == true -- ค่าเริ่มต้นคือ false (ไม่ขึ้นระบบคีย์)
+    local KeySettings = config.KeySettings or {}
+
+    local function BuildMainWindow()
+        local MainFrame = Create("Frame", {
+            Parent = ScreenGui,
+            BackgroundColor3 = Theme.Background,
+            Position = UDim2.new(0.5, -290, 0.5, -190),
+            Size = UDim2.new(0, 580, 0, 380),
+            ClipsDescendants = true,
+        }, {
+            Corner(16),
+            Stroke(Theme.Stroke, 1.5),
+        })
+
+        -- Top Bar
+        local TopBar = Create("Frame", {
+            Parent = MainFrame,
+            BackgroundColor3 = Theme.Sidebar,
+            Size = UDim2.new(1, 0, 0, 48),
+        }, {
+            Corner(16),
+            Create("Frame", {
+                BackgroundColor3 = Theme.Sidebar,
+                BorderSizePixel = 0,
+                Position = UDim2.new(0, 0, 1, -12),
+                Size = UDim2.new(1, 0, 0, 12),
+            }),
+            Create("TextLabel", {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 18, 0, 6),
+                Size = UDim2.new(0.7, 0, 0, 20),
+                Font = Enum.Font.GothamBold,
+                Text = "✦ " .. Title,
+                TextColor3 = Theme.Accent,
+                TextSize = 15,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            }),
+            Create("TextLabel", {
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 18, 0, 26),
+                Size = UDim2.new(0.7, 0, 0, 14),
+                Font = Enum.Font.Gotham,
+                Text = SubTitle,
+                TextColor3 = Theme.SubText,
+                TextSize = 11,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            }),
+        })
+        MakeDraggable(TopBar, MainFrame)
+
+        -- Close / Minimize Button
+        local MinBtn = Create("TextButton", {
+            Parent = TopBar,
+            BackgroundColor3 = Theme.Element,
+            Position = UDim2.new(1, -40, 0.5, -13),
+            Size = UDim2.new(0, 26, 0, 26),
+            Font = Enum.Font.GothamBold,
+            Text = "–",
+            TextColor3 = Theme.Accent2,
+            TextSize = 16,
+        }, { Corner(8) })
+
+        local uiVisible = true
+        local function ToggleUI()
+            uiVisible = not uiVisible
+            MainFrame.Visible = uiVisible
+        end
+        MinBtn.MouseButton1Click:Connect(ToggleUI)
+        UserInputService.InputBegan:Connect(function(input, gp)
+            if not gp and input.KeyCode == ToggleKey then ToggleUI() end
+        end)
+
+        -- Sidebar (Tab List)
+        local TabContainer = Create("ScrollingFrame", {
+            Parent = MainFrame,
+            BackgroundColor3 = Theme.Sidebar,
+            BorderSizePixel = 0,
+            Position = UDim2.new(0, 10, 0, 56),
+            Size = UDim2.new(0, 145, 1, -66),
+            ScrollBarThickness = 2,
+            ScrollBarImageColor3 = Theme.Accent,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        }, {
+            Corner(12),
+            Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }),
+            Create("UIListLayout", { Padding = UDim.new(0, 6) }),
+        })
+
+        -- Content Area
+        local PageContainer = Create("Frame", {
+            Parent = MainFrame,
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 165, 0, 56),
+            Size = UDim2.new(1, -175, 1, -66),
+        })
+
+        -- Empty Hint (จะหายไปทันทีเมื่อผู้สร้างเพิ่ม Tab แรก)
+        local EmptyLabel = Create("TextLabel", {
+            Parent = PageContainer,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 1, 0),
+            Font = Enum.Font.Gotham,
+            Text = "✧ MelX UI Ready ✧\n(ยังไม่มีปุ่มหรือแท็บ — กรุณาเพิ่มผ่าน Window:CreateTab)",
+            TextColor3 = Theme.SubText,
+            TextSize = 13,
+            TextWrapped = true,
+        })
+
+        local Window = {}
+        local FirstTab = true
+
+        function Window:CreateTab(tabName)
+            EmptyLabel.Visible = false
+
+            local TabBtn = Create("TextButton", {
+                Parent = TabContainer,
+                BackgroundColor3 = FirstTab and Theme.ElementHov or Theme.Element,
+                Size = UDim2.new(1, 0, 0, 34),
+                Font = Enum.Font.GothamSemibold,
+                Text = "  " .. (tabName or "Tab"),
+                TextColor3 = FirstTab and Theme.Accent or Theme.SubText,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            }, { Corner(10) })
+
+            local Page = Create("ScrollingFrame", {
+                Parent = PageContainer,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 1, 0),
+                ScrollBarThickness = 3,
+                ScrollBarImageColor3 = Theme.Accent2,
+                Visible = FirstTab,
+                CanvasSize = UDim2.new(0, 0, 0, 0),
+                AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            }, {
+                Create("UIListLayout", { Padding = UDim.new(0, 8) }),
+                Create("UIPadding", { PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 10) }),
+            })
+
+            TabBtn.MouseButton1Click:Connect(function()
+                for _, child in ipairs(PageContainer:GetChildren()) do
+                    if child:IsA("ScrollingFrame") then child.Visible = false end
+                end
+                for _, btn in ipairs(TabContainer:GetChildren()) do
+                    if btn:IsA("TextButton") then
+                        Tween(btn, { BackgroundColor3 = Theme.Element, TextColor3 = Theme.SubText })
+                    end
+                end
+                Page.Visible = true
+                Tween(TabBtn, { BackgroundColor3 = Theme.ElementHov, TextColor3 = Theme.Accent })
+            end)
+
+            FirstTab = false
+            local Tab = {}
+
+            function Tab:CreateSection(name)
+                return Create("TextLabel", {
+                    Parent = Page,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 22),
+                    Font = Enum.Font.GothamBold,
+                    Text = "  ◦ " .. (name or "Section"),
+                    TextColor3 = Theme.Accent2,
+                    TextSize = 12,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+            end
+
+            function Tab:CreateLabel(text)
+                local lbl = Create("TextLabel", {
+                    Parent = Page,
+                    BackgroundColor3 = Theme.Element,
+                    Size = UDim2.new(1, 0, 0, 32),
+                    Font = Enum.Font.Gotham,
+                    Text = "  " .. (text or ""),
+                    TextColor3 = Theme.Text,
+                    TextSize = 12,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                }, { Corner(10) })
+                return { Set = function(_, newText) lbl.Text = "  " .. newText end }
+            end
+
+            function Tab:CreateParagraph(opt)
+                local frame = Create("Frame", {
+                    Parent = Page,
+                    BackgroundColor3 = Theme.Element,
+                    Size = UDim2.new(1, 0, 0, 56),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                }, {
+                    Corner(10),
+                    Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
+                    Create("UIListLayout", { Padding = UDim.new(0, 4) }),
+                })
+                local t = Create("TextLabel", {
+                    Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 16),
+                    Font = Enum.Font.GothamBold, Text = opt.Title or "Title", TextColor3 = Theme.Accent,
+                    TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+                })
+                local c = Create("TextLabel", {
+                    Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                    Font = Enum.Font.Gotham, Text = opt.Content or "", TextColor3 = Theme.SubText,
+                    TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+                })
+                return { Set = function(_, newOpt) if newOpt.Title then t.Text = newOpt.Title end if newOpt.Content then c.Text = newOpt.Content end end }
+            end
+
+            function Tab:CreateButton(opt)
+                local btn = Create("TextButton", {
+                    Parent = Page,
+                    BackgroundColor3 = Theme.Element,
+                    Size = UDim2.new(1, 0, 0, 38),
+                    Font = Enum.Font.GothamSemibold,
+                    Text = opt.Name or "Button",
+                    TextColor3 = Theme.Text,
+                    TextSize = 13,
+                }, { Corner(10), Stroke(Theme.Stroke, 1) })
+
+                btn.MouseEnter:Connect(function() Tween(btn, { BackgroundColor3 = Theme.ElementHov }) end)
+                btn.MouseLeave:Connect(function() Tween(btn, { BackgroundColor3 = Theme.Element }) end)
+                btn.MouseButton1Click:Connect(function()
+                    if opt.Callback then pcall(opt.Callback) end
+                end)
+                return btn
+            end
+
+            function Tab:CreateToggle(opt)
+                local state = opt.CurrentValue == true
+                local holder = Create("TextButton", {
+                    Parent = Page,
+                    BackgroundColor3 = Theme.Element,
+                    Size = UDim2.new(1, 0, 0, 38),
+                    Text = "",
+                }, { Corner(10), Stroke(Theme.Stroke, 1) })
+
+                Create("TextLabel", {
+                    Parent = holder, BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 0),
+                    Size = UDim2.new(1, -66, 1, 0), Font = Enum.Font.GothamSemibold,
+                    Text = opt.Name or "Toggle", TextColor3 = Theme.Text, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local pill = Create("Frame", {
+                    Parent = holder, BackgroundColor3 = state and Theme.Accent or Color3.fromRGB(60, 60, 85),
+                    Position = UDim2.new(1, -52, 0.5, -11), Size = UDim2.new(0, 40, 0, 22),
+                }, { Corner(11) })
+
+                local knob = Create("Frame", {
+                    Parent = pill, BackgroundColor3 = Theme.Text,
+                    Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+                    Size = UDim2.new(0, 16, 0, 16),
+                }, { Corner(8) })
+
+                local function Set(val)
+                    state = val
+                    Tween(pill, { BackgroundColor3 = state and Theme.Accent or Color3.fromRGB(60, 60, 85) })
+                    Tween(knob, { Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8) })
+                    if opt.Callback then pcall(opt.Callback, state) end
+                end
+
+                holder.MouseButton1Click:Connect(function() Set(not state) end)
+                return { Set = function(_, v) Set(v) end }
+            end
+
+            function Tab:CreateSlider(opt)
+                local min, max = (opt.Range and opt.Range[1]) or 0, (opt.Range and opt.Range[2]) or 100
+                local inc = opt.Increment or 1
+                local val = opt.CurrentValue or min
+                local suffix = opt.Suffix or ""
+
+                local holder = Create("Frame", {
+                    Parent = Page, BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 52),
+                }, { Corner(10), Stroke(Theme.Stroke, 1) })
+
+                local titleLbl = Create("TextLabel", {
+                    Parent = holder, BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 6),
+                    Size = UDim2.new(1, -24, 0, 18), Font = Enum.Font.GothamSemibold,
+                    Text = (opt.Name or "Slider") .. " : " .. tostring(val) .. suffix,
+                    TextColor3 = Theme.Text, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local bar = Create("Frame", {
+                    Parent = holder, BackgroundColor3 = Color3.fromRGB(60, 60, 85),
+                    Position = UDim2.new(0, 12, 0, 32), Size = UDim2.new(1, -24, 0, 8),
+                }, { Corner(4) })
+
+                local fill = Create("Frame", {
+                    Parent = bar, BackgroundColor3 = Theme.Accent,
+                    Size = UDim2.new((val - min) / (max - min), 0, 1, 0),
+                }, { Corner(4) })
+
+                local dragging = false
+                local function Update(x)
+                    local pct = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+                    val = math.floor((min + (max - min) * pct) / inc + 0.5) * inc
+                    val = math.clamp(val, min, max)
+                    fill.Size = UDim2.new((val - min) / (max - min), 0, 1, 0)
+                    titleLbl.Text = (opt.Name or "Slider") .. " : " .. tostring(val) .. suffix
+                    if opt.Callback then pcall(opt.Callback, val) end
+                end
+
+                bar.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = true Update(i.Position.X) end end)
+                UserInputService.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end end)
+                UserInputService.InputChanged:Connect(function(i) if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then Update(i.Position.X) end end)
+            end
+
+            function Tab:CreateInput(opt)
+                local holder = Create("Frame", {
+                    Parent = Page, BackgroundColor3 = Theme.Element, Size = UDim2.new(1, 0, 0, 42),
+                }, { Corner(10), Stroke(Theme.Stroke, 1) })
+
+                Create("TextLabel", {
+                    Parent = holder, BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 0),
+                    Size = UDim2.new(0.45, 0, 1, 0), Font = Enum.Font.GothamSemibold,
+                    Text = opt.Name or "Input", TextColor3 = Theme.Text, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local box = Create("TextBox", {
+                    Parent = holder, BackgroundColor3 = Theme.Background,
+                    Position = UDim2.new(0.48, 0, 0.5, -13), Size = UDim2.new(0.49, 0, 0, 26),
+                    Font = Enum.Font.Gotham, PlaceholderText = opt.PlaceholderText or "พิมพ์ข้อความ...",
+                    Text = "", TextColor3 = Theme.Accent, PlaceholderColor3 = Theme.SubText, TextSize = 12,
+                }, { Corner(8) })
+
+                box.FocusLost:Connect(function()
+                    if opt.Callback then pcall(opt.Callback, box.Text) end
+                    if opt.RemoveTextAfterFocusLost then box.Text = "" end
+                end)
+            end
+
+            return Tab
+        end
+
+        -- ปริ้นเสมอเมื่อโหลด UI เสร็จ
+        print("Ui MelX Ready")
+        return Window
+    end
+
+    -- =====================================================================
+    --  ระบบ Key System (ทำงานเฉพาะเมื่อ KeySystem = true)
+    -- =====================================================================
+    if KeySystem then
+        local fileName = (KeySettings.FileName or "MelXKey") .. ".txt"
+        local keys = KeySettings.Key or {}
+        local grabFromSite = KeySettings.GrabKeyFromSite == true
+
+        local function CheckKey(input)
+            if input == "" then return false end
+            for _, k in ipairs(keys) do
+                if grabFromSite then
+                    local ok, body = pcall(function() return game:HttpGet(k) end)
+                    if ok and body and string.find(body, input, 1, true) then return true end
+                elseif input == k then
+                    return true
+                end
+            end
+            return false
+        end
+
+        -- ถ้าเคยเซฟคีย์ไว้และยังถูกต้อง ให้เข้า UI เลย
+        if KeySettings.SaveKey and isfile and isfile(fileName) then
+            local saved = readfile(fileName)
+            if CheckKey(saved) then
+                return BuildMainWindow()
+            end
+        end
+
+        -- สร้างหน้าต่างใส่คีย์ (สไตล์เดียวกับ Rayfield)
+        local keyPassed = false
+        local KeyGui = Create("Frame", {
+            Parent = ScreenGui,
+            BackgroundColor3 = Theme.Background,
+            Position = UDim2.new(0.5, -180, 0.5, -125),
+            Size = UDim2.new(0, 360, 0, 250),
+        }, { Corner(16), Stroke(Theme.Accent2, 1.5) })
+        MakeDraggable(KeyGui, KeyGui)
+
+        Create("TextLabel", {
+            Parent = KeyGui, BackgroundTransparency = 1, Position = UDim2.new(0, 20, 0, 18),
+            Size = UDim2.new(1, -40, 0, 24), Font = Enum.Font.GothamBold,
+            Text = "✦ " .. (KeySettings.Title or "MelX Key System"),
+            TextColor3 = Theme.Accent, TextSize = 16,
+        })
+        Create("TextLabel", {
+            Parent = KeyGui, BackgroundTransparency = 1, Position = UDim2.new(0, 20, 0, 44),
+            Size = UDim2.new(1, -40, 0, 20), Font = Enum.Font.Gotham,
+            Text = KeySettings.Note or "กรุณานำคีย์มากรอกเพื่อเข้าใช้งาน",
+            TextColor3 = Theme.SubText, TextSize = 12,
+        })
+
+        local KeyBox = Create("TextBox", {
+            Parent = KeyGui, BackgroundColor3 = Theme.Element,
+            Position = UDim2.new(0, 20, 0, 82), Size = UDim2.new(1, -40, 0, 38),
+            Font = Enum.Font.Gotham, PlaceholderText = "วาง Key ที่นี่...",
+            Text = "", TextColor3 = Theme.Text, PlaceholderColor3 = Theme.SubText, TextSize = 13,
+        }, { Corner(10), Stroke(Theme.Stroke, 1) })
+
+        local StatusLbl = Create("TextLabel", {
+            Parent = KeyGui, BackgroundTransparency = 1, Position = UDim2.new(0, 20, 0, 126),
+            Size = UDim2.new(1, -40, 0, 18), Font = Enum.Font.Gotham,
+            Text = "", TextColor3 = Theme.Error, TextSize = 12,
+        })
+
+        local SubmitBtn = Create("TextButton", {
+            Parent = KeyGui, BackgroundColor3 = Theme.Accent,
+            Position = UDim2.new(0, 20, 0, 156), Size = UDim2.new(1, -40, 0, 36),
+            Font = Enum.Font.GothamBold, Text = "ตรวจสอบ Key",
+            TextColor3 = Theme.Background, TextSize = 13,
+        }, { Corner(10) })
+
+        local GetKeyBtn = Create("TextButton", {
+            Parent = KeyGui, BackgroundColor3 = Theme.Element,
+            Position = UDim2.new(0, 20, 0, 200), Size = UDim2.new(1, -40, 0, 32),
+            Font = Enum.Font.GothamSemibold, Text = "คัดลอกลิงก์รับ Key",
+            TextColor3 = Theme.Accent2, TextSize = 12,
+        }, { Corner(10) })
+
+        GetKeyBtn.MouseButton1Click:Connect(function()
+            local link = KeySettings.GetKeyUrl or "https://your-key-website.com"
+            if setclipboard then setclipboard(link) end
+            StatusLbl.TextColor3 = Theme.Accent
+            StatusLbl.Text = "คัดลอกลิงก์รับคีย์แล้ว!"
+        end)
+
+        SubmitBtn.MouseButton1Click:Connect(function()
+            if CheckKey(KeyBox.Text) then
+                StatusLbl.TextColor3 = Theme.Success
+                StatusLbl.Text = "คีย์ถูกต้อง! กำลังโหลด..."
+                if KeySettings.SaveKey and writefile then writefile(fileName, KeyBox.Text) end
+                task.wait(0.4)
+                KeyGui:Destroy()
+                keyPassed = true
+            else
+                StatusLbl.TextColor3 = Theme.Error
+                StatusLbl.Text = "คีย์ไม่ถูกต้อง กรุณาลองใหม่"
+            end
+        end)
+
+        repeat task.wait(0.1) until keyPassed
+    end
+
+    return BuildMainWindow()
+end
+
+return MelX
