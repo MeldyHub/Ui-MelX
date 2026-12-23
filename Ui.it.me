@@ -64,61 +64,69 @@ local function Tween(obj, props, time)
 	TweenService:Create(obj, TweenInfo.new(time or 0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props):Play()
 end
 
--- ลากได้เท่านั้น (มีเงื่อนไข canDrag เช็คได้แบบเรียลไทม์ + แยกคลิกจากการลาก)
-local function MakeDraggable(dragHandle, targetFrame, canDragFn, onClickFn)
-	local dragging = false
-	local moved = false
-	local dragInput, dragStart, startPos
+-- ลากได้เท่านั้น (รองรับทั้งฟังก์ชันเช็กสถานะล็อกแบบไดนามิก และคืนค่า controller เพื่อตัดการลากได้)
+local function MakeDraggable(dragHandle, targetFrame, canDragFn, onDragStateChanged)
+	local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
 	local dragThreshold = 6
+	local movedPastThreshold = false
+	local active = true
 
-	dragHandle.InputBegan:Connect(function(input)
+	local beganConn = dragHandle.InputBegan:Connect(function(input)
+		if not active then return end
+		if canDragFn and not canDragFn() then return end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			local allowed = (type(canDragFn) ~= "function") or (canDragFn() == true)
-			dragging = allowed
-			moved = false
+			dragging = true
+			movedPastThreshold = false
 			dragStart = input.Position
 			startPos = targetFrame.Position
-
-			local conn
-			conn = input.Changed:Connect(function()
+			input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End then
-					if conn then conn:Disconnect() end
-					local wasDragging = dragging
 					dragging = false
-					if not (wasDragging and moved) and type(onClickFn) == "function" then
-						onClickFn()
-					end
+					if onDragStateChanged then onDragStateChanged(false, movedPastThreshold) end
 				end
 			end)
 		end
 	end)
 
-	dragHandle.InputChanged:Connect(function(input)
+	local changedConn = dragHandle.InputChanged:Connect(function(input)
+		if not active then return end
 		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 			dragInput = input
 		end
 	end)
 
-	UserInputService.InputChanged:Connect(function(input)
-		if input == dragInput and dragging then
-			if type(canDragFn) == "function" and canDragFn() ~= true then
-				dragging = false
-				return
-			end
-			local delta = input.Position - dragStart
-			if delta.Magnitude >= dragThreshold then
-				moved = true
-			end
-			if moved then
-				targetFrame.Position = UDim2.new(
-					startPos.X.Scale,
-					startPos.X.Offset + delta.X,
-					startPos.Y.Scale,
-					startPos.Y.Offset + delta.Y
-				)
-			end
+	local moveConn = UserInputService.InputChanged:Connect(function(input)
+		if not active or not dragging or input ~= dragInput then return end
+		if canDragFn and not canDragFn() then
+			dragging = false
+			return
 		end
+		local delta = input.Position - dragStart
+		if delta.Magnitude >= dragThreshold then
+			movedPastThreshold = true
+			if onDragStateChanged then onDragStateChanged(true, true) end
+		end
+		targetFrame.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
 	end)
+
+	return {
+		Cancel = function()
+			dragging = false
+			dragInput = nil
+		end,
+		Destroy = function()
+			active = false
+			dragging = false
+			if beganConn then beganConn:Disconnect() end
+			if changedConn then changedConn:Disconnect() end
+			if moveConn then moveConn:Disconnect() end
+		end,
+	}
 end
 
 -- ลบ GUI เก่ากันซ้ำ
@@ -139,11 +147,13 @@ local UiScaleInst = Create("UIScale", {
 	Scale = 1,
 })
 
--- สถานะล็อกการลากปุ่มเปิด-ปิด UI และสถานะซ่อนปุ่มลอยทั้งคู่
+-- สถานะปุ่มลอย: ล็อกปุ่มเปิด-ปิด (เริ่มต้น OFF = ลากได้) และซ่อนปุ่มลอยทั้งคู่
 local toggleLocked = false
 local floatingButtonsHidden = false
+local toggleDragWasMoved = false
+local lockDragWasMoved = false
 
--- ปุ่มเปิด-ปิด UI (ลากได้เมื่อ toggleLocked == false, โดนล็อกเมื่อ toggleLocked == true)
+-- ปุ่มเปิด-ปิด UI (ลากได้เฉพาะตอน toggleLocked == false)
 local ToggleFrame = Create("Frame", {
 	Name = "MelX_Toggle",
 	Parent = ScreenGui,
@@ -167,17 +177,17 @@ local ToggleBtn = Create("TextButton", {
 	ZIndex = 61,
 })
 
--- ปุ่มล็อกปุ่มเปิด-ปิด UI (ลากได้เสมอไม่ว่าเปิดหรือปิดล็อก)
+-- ปุ่มล็อกแบบ Toggle (ลากได้เสมอไม่ว่าเปิดหรือปิด)
 local LockFrame = Create("Frame", {
 	Name = "MelX_LockToggle",
 	Parent = ScreenGui,
 	BackgroundColor3 = Theme.Sidebar,
-	Position = UDim2.new(0, 132, 0.5, -20),
-	Size = UDim2.new(0, 96, 0, 38),
+	Position = UDim2.new(0, 16, 0.5, 26),
+	Size = UDim2.new(0, 108, 0, 34),
 	ZIndex = 60,
 }, {
 	Corner(12),
-	Stroke(Theme.Accent2, 1.4),
+	Stroke(Theme.Accent2, 1.3),
 })
 
 local LockBtn = Create("TextButton", {
@@ -186,55 +196,74 @@ local LockBtn = Create("TextButton", {
 	Size = UDim2.new(1, 0, 1, 0),
 	Font = Enum.Font.GothamBold,
 	Text = "🔓 Lock: OFF",
-	TextColor3 = Theme.Accent2,
+	TextColor3 = Theme.SubText,
 	TextSize = 11,
 	ZIndex = 61,
 })
 
-local toggleStroke = ToggleFrame:FindFirstChildOfClass("UIStroke")
-local lockStroke = LockFrame:FindFirstChildOfClass("UIStroke")
+local toggleDragCtrl = MakeDraggable(
+	ToggleFrame,
+	ToggleFrame,
+	function() return not toggleLocked end,
+	function(isDragging, moved)
+		if isDragging then toggleDragWasMoved = true end
+		if not isDragging and moved then
+			task.defer(function() toggleDragWasMoved = false end)
+		end
+	end
+)
 
-local onToggleLockChanged = nil
+local lockDragCtrl = MakeDraggable(
+	LockFrame,
+	LockFrame,
+	nil, -- ปุ่มล็อกลากได้เสมอ ไม่ว่าเปิดหรือปิด
+	function(isDragging, moved)
+		if isDragging then lockDragWasMoved = true end
+		if not isDragging and moved then
+			task.defer(function() lockDragWasMoved = false end)
+		end
+	end
+)
+
+local onLockStateChanged = nil
 local onFloatingHiddenChanged = nil
-
-local function ApplyFloatingButtonsState()
-	local visible = not floatingButtonsHidden
-	ToggleFrame.Visible = visible
-	LockFrame.Visible = visible
-
-	if toggleLocked then
-		if toggleStroke then toggleStroke.Color = Theme.Error end
-		ToggleBtn.TextColor3 = Theme.SubText
-	else
-		if toggleStroke then toggleStroke.Color = Theme.Accent end
-	end
-
-	LockBtn.Text = toggleLocked and "🔒 Lock: ON" or "🔓 Lock: OFF"
-	LockBtn.TextColor3 = toggleLocked and Theme.Error or Theme.Accent2
-	if lockStroke then
-		lockStroke.Color = toggleLocked and Theme.Error or Theme.Accent2
-	end
-end
 
 local function SetToggleLocked(state)
 	toggleLocked = state == true
-	ApplyFloatingButtonsState()
-	if onToggleLockChanged then
-		pcall(onToggleLockChanged, toggleLocked)
+	if toggleLocked then
+		toggleDragCtrl.Cancel()
+		LockBtn.Text = "🔒 Lock: ON"
+		LockBtn.TextColor3 = Theme.Accent2
+		Tween(LockFrame, { BackgroundColor3 = Theme.ElementHov })
+	else
+		LockBtn.Text = "🔓 Lock: OFF"
+		LockBtn.TextColor3 = Theme.SubText
+		Tween(LockFrame, { BackgroundColor3 = Theme.Sidebar })
+	end
+	if onLockStateChanged then
+		pcall(onLockStateChanged, toggleLocked)
 	end
 end
 
-local function SetFloatingButtonsHidden(state)
-	floatingButtonsHidden = state == true
-	ApplyFloatingButtonsState()
+local function SetFloatingButtonsHidden(hidden)
+	floatingButtonsHidden = hidden == true
+	local show = not floatingButtonsHidden
+	ToggleFrame.Visible = show
+	LockFrame.Visible = show
+	if not show then
+		toggleDragCtrl.Cancel()
+		lockDragCtrl.Cancel()
+	end
 	if onFloatingHiddenChanged then
 		pcall(onFloatingHiddenChanged, floatingButtonsHidden)
 	end
 end
 
-MakeDraggable(LockBtn, LockFrame, function()
-	return true -- ลากได้ตลอดไม่ว่าล็อกจะเปิดหรือปิด
-end, function()
+LockBtn.MouseButton1Click:Connect(function()
+	if lockDragWasMoved then
+		lockDragWasMoved = false
+		return
+	end
 	SetToggleLocked(not toggleLocked)
 end)
 
@@ -361,7 +390,6 @@ function MelX:CreateWindow(config)
 	local InfoInterval = tonumber(config.InfoInterval) or 1
 
 	UiScaleInst.Scale = UiScale
-	ApplyFloatingButtonsState()
 
 	local activeTargetFrame = nil
 	local uiVisible = true
@@ -384,12 +412,14 @@ function MelX:CreateWindow(config)
 			activeTargetFrame.Visible = uiVisible
 		end
 		ToggleBtn.Text = uiVisible and "✦ Hide UI" or "✦ Open UI"
-		ApplyFloatingButtonsState()
+		ToggleBtn.TextColor3 = uiVisible and Theme.Accent or Theme.Accent2
 	end
 
-	MakeDraggable(ToggleBtn, ToggleFrame, function()
-		return not toggleLocked -- ล็อก OFF ลากได้, ล็อก ON ห้ามลาก
-	end, function()
+	ToggleBtn.MouseButton1Click:Connect(function()
+		if toggleDragWasMoved then
+			toggleDragWasMoved = false
+			return
+		end
 		SetVisible(not uiVisible)
 	end)
 
@@ -417,6 +447,8 @@ function MelX:CreateWindow(config)
 
 	environment.MelXUnload = function()
 		isBindingKey = false
+		if toggleDragCtrl then toggleDragCtrl.Destroy() end
+		if lockDragCtrl then lockDragCtrl.Destroy() end
 		if fpsConn then fpsConn:Disconnect() fpsConn = nil end
 		if keyConn then keyConn:Disconnect() keyConn = nil end
 		if ScreenGui and ScreenGui.Parent then ScreenGui:Destroy() end
@@ -600,14 +632,14 @@ function MelX:CreateWindow(config)
 					Parent = pill, BackgroundColor3 = Theme.Text,
 					Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8), Size = UDim2.new(0, 16, 0, 16),
 				}, { Corner(8) })
-				local function Set(val)
+				local function Set(val, fireCallback)
 					state = val == true
 					Tween(pill, { BackgroundColor3 = state and Theme.Accent or Color3.fromRGB(60, 60, 85) })
 					Tween(knob, { Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8) })
-					if opt.Callback then pcall(opt.Callback, state) end
+					if fireCallback ~= false and opt.Callback then pcall(opt.Callback, state) end
 				end
-				holder.MouseButton1Click:Connect(function() Set(not state) end)
-				return { Set = function(_, v) Set(v) end }
+				holder.MouseButton1Click:Connect(function() Set(not state, true) end)
+				return { Set = function(_, v, fireCallback) Set(v, fireCallback) end }
 			end
 
 			function Api:CreateSlider(opt)
@@ -769,7 +801,7 @@ function MelX:CreateWindow(config)
 			end
 		end)
 
-		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทยทุกฟังก์ชัน + ซ่อนปุ่มลอยเปิดปิดและปุ่มล็อก)
+		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทย + ปุ่มล็อก/ซ่อนปุ่มลอย)
 		SettingsTab:CreateSection("Interface (ต้นฉบับ)")
 		SettingsTab:CreateSlider({
 			Name = "UI Scale / ขนาดเมนู",
@@ -802,27 +834,27 @@ function MelX:CreateWindow(config)
 			end,
 		})
 
-		SettingsTab:CreateSection("Floating Buttons & Lock")
-		local lockSyncToggle = SettingsTab:CreateToggle({
-			Name = "Lock Toggle Button / ล็อกปุ่มเปิด-ปิด UI",
+		SettingsTab:CreateSection("Floating Buttons / ปุ่มลอย")
+		local lockToggleApi = SettingsTab:CreateToggle({
+			Name = "Lock Toggle Button / ล็อกปุ่มเปิด-ปิดไม่ให้ลาก",
 			CurrentValue = toggleLocked,
-			Callback = function(state)
-				SetToggleLocked(state)
+			Callback = function(v)
+				SetToggleLocked(v)
 			end,
 		})
-		local hideFloatingToggle = SettingsTab:CreateToggle({
-			Name = "Hide Toggle & Lock Buttons / ซ่อนปุ่มเปิด-ปิดและปุ่มล็อก",
+		local hideFloatingApi = SettingsTab:CreateToggle({
+			Name = "Hide Toggle & Lock / ซ่อนปุ่มเปิด-ปิดและปุ่มล็อก",
 			CurrentValue = floatingButtonsHidden,
-			Callback = function(state)
-				SetFloatingButtonsHidden(state)
+			Callback = function(v)
+				SetFloatingButtonsHidden(v)
 			end,
 		})
 
-		onToggleLockChanged = function(state)
-			lockSyncToggle:Set(state)
+		onLockStateChanged = function(state)
+			lockToggleApi:Set(state, false)
 		end
-		onFloatingHiddenChanged = function(state)
-			hideFloatingToggle:Set(state)
+		onFloatingHiddenChanged = function(hidden)
+			hideFloatingApi:Set(hidden, false)
 		end
 
 		SettingsTab:CreateSection("Menu Key & Cleanup")
