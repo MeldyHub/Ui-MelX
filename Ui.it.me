@@ -140,7 +140,7 @@ local NotifyContainer = Create("Frame", {
 	Size = UDim2.new(0, 260, 0, 300),
 	AnchorPoint = Vector2.new(0, 1),
 }, {
-	Create("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	Create("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8) }),
 })
 
 function MelX:Notify(options)
@@ -447,14 +447,14 @@ function MelX:CreateWindow(config)
 				}, {
 					Corner(10),
 					Create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
-					Create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+					Create("UIListLayout", { Padding = UDim.new(0, 4) }),
 				})
 				local t = Create("TextLabel", {
-					Parent = frame, LayoutOrder = 1, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 16),
+					Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 16),
 					Font = Enum.Font.GothamBold, Text = opt.Title or "Title", TextColor3 = Theme.Accent, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
 				})
 				local c = Create("TextLabel", {
-					Parent = frame, LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+					Parent = frame, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
 					Font = Enum.Font.Gotham, Text = opt.Content or "", TextColor3 = Theme.SubText, TextSize = 12, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
 				})
 				return {
@@ -660,7 +660,7 @@ function MelX:CreateWindow(config)
 			end
 		end)
 
-		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทยครบ)
+		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทยทุกฟังก์ชัน)
 		SettingsTab:CreateSection("Interface (ต้นฉบับ)")
 		SettingsTab:CreateSlider({
 			Name = "UI Scale / ขนาดเมนู",
@@ -684,7 +684,7 @@ function MelX:CreateWindow(config)
 			end,
 		})
 		SettingsTab:CreateSlider({
-			Name = "Refresh Interval / รอบการรีเฟรช (s)",
+			Name = "Refresh Interval / รอบรีเฟรชข้อมูล (s)",
 			Range = { 0.2, 5 },
 			Increment = 0.1,
 			CurrentValue = InfoInterval,
@@ -743,8 +743,8 @@ function MelX:CreateWindow(config)
 			if tabName == "Settings" then return SettingsTab end
 			extraTabOrder += 1
 			local tabApi = CreateTabInternal(tabName, extraTabOrder)
-			if ActiveTabName then
-				SelectTab(ActiveTabName)
+			if not ActiveTabName then
+				SelectTab("Home")
 			end
 			return tabApi
 		end
