@@ -64,9 +64,10 @@ local function Tween(obj, props, time)
 	TweenService:Create(obj, TweenInfo.new(time or 0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props):Play()
 end
 
-local function MakeDraggable(dragHandle, targetFrame)
+local function MakeDraggable(dragHandle, targetFrame, canDragFn)
 	local dragging, dragInput, dragStart, startPos
 	dragHandle.InputBegan:Connect(function(input)
+		if canDragFn and not canDragFn() then return end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
 			dragStart = input.Position
@@ -83,6 +84,10 @@ local function MakeDraggable(dragHandle, targetFrame)
 	end)
 	UserInputService.InputChanged:Connect(function(input)
 		if input == dragInput and dragging then
+			if canDragFn and not canDragFn() then
+				dragging = false
+				return
+			end
 			local delta = input.Position - dragStart
 			targetFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
 		end
@@ -107,7 +112,13 @@ local UiScaleInst = Create("UIScale", {
 	Scale = 1,
 })
 
--- ปุ่ม Toggle ลอยสำหรับเปิด-ปิด UI
+-- สถานะปุ่มลอย: ล็อกเฉพาะปุ่มเปิด-ปิด และซ่อนทั้ง 2 ปุ่มพร้อมกัน
+local toggleLocked = false
+local floatingButtonsHidden = false
+local onLockStateChanged = nil
+local onFloatingVisibilityChanged = nil
+
+-- ปุ่ม Toggle ลอยสำหรับเปิด-ปิด UI (เลื่อนได้ ยกเว้นตอนถูกปุ่มล็อกล็อกไว้)
 local ToggleFrame = Create("Frame", {
 	Name = "MelX_Toggle",
 	Parent = ScreenGui,
@@ -130,7 +141,62 @@ local ToggleBtn = Create("TextButton", {
 	TextSize = 12,
 	ZIndex = 61,
 })
-MakeDraggable(ToggleFrame, ToggleFrame)
+MakeDraggable(ToggleFrame, ToggleFrame, function()
+	return not toggleLocked
+end)
+
+-- ปุ่มล็อก Toggle ลอย (เป็นปุ่ม Toggle เลื่อนได้เสมอ ไม่ว่าเปิดหรือปิด)
+local LockFrame = Create("Frame", {
+	Name = "MelX_Lock",
+	Parent = ScreenGui,
+	BackgroundColor3 = Theme.Sidebar,
+	Position = UDim2.new(0, 16, 0.5, 26),
+	Size = UDim2.new(0, 108, 0, 34),
+	ZIndex = 60,
+}, {
+	Corner(12),
+	Stroke(Theme.Accent2, 1.4),
+})
+
+local LockBtn = Create("TextButton", {
+	Parent = LockFrame,
+	BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 1, 0),
+	Font = Enum.Font.GothamBold,
+	Text = "🔓 Lock: OFF",
+	TextColor3 = Theme.Accent2,
+	TextSize = 11,
+	ZIndex = 61,
+})
+MakeDraggable(LockFrame, LockFrame)
+
+local function ApplyLockState(locked)
+	toggleLocked = locked == true
+	LockBtn.Text = toggleLocked and "🔒 Lock: ON" or "🔓 Lock: OFF"
+	LockBtn.TextColor3 = toggleLocked and Theme.Success or Theme.Accent2
+	for _, child in ipairs(ToggleFrame:GetChildren()) do
+		if child:IsA("UIStroke") then
+			child.Color = toggleLocked and Theme.Success or Theme.Accent
+		end
+	end
+	if onLockStateChanged then
+		pcall(onLockStateChanged, toggleLocked)
+	end
+end
+
+local function ApplyFloatingButtonsHidden(hidden)
+	floatingButtonsHidden = hidden == true
+	local show = not floatingButtonsHidden
+	ToggleFrame.Visible = show
+	LockFrame.Visible = show
+	if onFloatingVisibilityChanged then
+		pcall(onFloatingVisibilityChanged, floatingButtonsHidden)
+	end
+end
+
+LockBtn.MouseButton1Click:Connect(function()
+	ApplyLockState(not toggleLocked)
+end)
 
 -- Notification Container
 local NotifyContainer = Create("Frame", {
@@ -660,7 +726,7 @@ function MelX:CreateWindow(config)
 			end
 		end)
 
-		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทยทุกฟังก์ชัน)
+		-- เนื้อหา Settings (ตามต้นฉบับ + คำแปลไทยทุกฟังก์ชัน + ซ่อนปุ่มลอย)
 		SettingsTab:CreateSection("Interface (ต้นฉบับ)")
 		SettingsTab:CreateSlider({
 			Name = "UI Scale / ขนาดเมนู",
@@ -692,6 +758,18 @@ function MelX:CreateWindow(config)
 				InfoInterval = v
 			end,
 		})
+		SettingsTab:CreateSection("Floating Buttons / ปุ่มลอย")
+		local hideFloatingToggle = SettingsTab:CreateToggle({
+			Name = "Hide Toggle & Lock Buttons / ซ่อนปุ่มเปิด-ปิดและปุ่มล็อก",
+			CurrentValue = floatingButtonsHidden,
+			Callback = function(v)
+				ApplyFloatingButtonsHidden(v)
+			end,
+		})
+		onFloatingVisibilityChanged = function(hidden)
+			hideFloatingToggle:Set(hidden)
+		end
+
 		SettingsTab:CreateSection("Menu Key & Cleanup")
 		local keyInfoBox = SettingsTab:CreateParagraph({
 			Title = "Toggle Keybind",
