@@ -236,7 +236,6 @@ local function SetToggleLocked(locked)
 	end
 end
 
--- ปุ่มล็อกลากได้เสมอไม่ว่าเปิดหรือปิดล็อก
 MakeDraggableButton(LockBtn, LockFrame, function()
 	return true
 end, function()
@@ -387,7 +386,6 @@ function MelX:CreateWindow(config)
 		ToggleBtn.TextColor3 = uiVisible and Theme.Accent or Theme.Accent2
 	end
 
-	-- ปุ่มเปิด-ปิด UI: ลากได้เฉพาะตอน Lock: OFF แต่กดเปิด-ปิดได้แม้ตอน Lock: ON
 	MakeDraggableButton(ToggleBtn, ToggleFrame, function()
 		return not toggleLocked
 	end, function()
@@ -716,6 +714,244 @@ function MelX:CreateWindow(config)
 					Set = function(_, newKey)
 						isBindingKey = false
 						RefreshSlot(newKey, false)
+					end,
+				}
+			end
+
+			function Api:CreateDropdown(opt)
+				opt = opt or {}
+				local multi = opt.MultiSelect == true
+				local refreshOnOpen = opt.RefreshOnOpen ~= false
+				local autoRefreshFn = opt.AutoRefresh
+				local options = {}
+				for _, v in ipairs(opt.Options or {}) do
+					table.insert(options, tostring(v))
+				end
+
+				local selectedMap = {}
+				local currentSingle = nil
+
+				if multi then
+					if type(opt.CurrentOption) == "table" then
+						for _, v in ipairs(opt.CurrentOption) do
+							selectedMap[tostring(v)] = true
+						end
+					elseif opt.CurrentOption ~= nil then
+						selectedMap[tostring(opt.CurrentOption)] = true
+					end
+				else
+					if type(opt.CurrentOption) == "table" then
+						currentSingle = opt.CurrentOption[1] and tostring(opt.CurrentOption[1]) or nil
+					elseif opt.CurrentOption ~= nil then
+						currentSingle = tostring(opt.CurrentOption)
+					end
+				end
+
+				local holder = Create("Frame", {
+					Parent = Page, LayoutOrder = NextOrder(), BackgroundColor3 = Theme.Element,
+					Size = UDim2.new(1, 0, 0, 42), ClipsDescendants = true,
+				}, { Corner(10), Stroke(Theme.Stroke, 1) })
+
+				local headerBtn = Create("TextButton", {
+					Parent = holder, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 42),
+					Text = "",
+				})
+
+				local titleLbl = Create("TextLabel", {
+					Parent = headerBtn, BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 4), Size = UDim2.new(0.52, 0, 0, 16),
+					Font = Enum.Font.GothamSemibold, Text = opt.Name or "Dropdown", TextColor3 = Theme.Text, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+				})
+
+				local valueLbl = Create("TextLabel", {
+					Parent = headerBtn, BackgroundTransparency = 1, Position = UDim2.new(0, 12, 0, 20), Size = UDim2.new(0.84, 0, 0, 18),
+					Font = Enum.Font.Gotham, Text = "เลือก...", TextColor3 = Theme.Accent, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+				})
+
+				local refreshBtn = Create("TextButton", {
+					Parent = headerBtn, BackgroundColor3 = Theme.Background,
+					Position = UDim2.new(1, -66, 0, 9), Size = UDim2.new(0, 26, 0, 24),
+					Font = Enum.Font.GothamBold, Text = "↻", TextColor3 = Theme.Accent2, TextSize = 13,
+				}, { Corner(7), Stroke(Theme.Stroke, 1) })
+
+				local arrowLbl = Create("TextLabel", {
+					Parent = headerBtn, BackgroundTransparency = 1, Position = UDim2.new(1, -34, 0, 0), Size = UDim2.new(0, 26, 0, 42),
+					Font = Enum.Font.GothamBold, Text = "▾", TextColor3 = Theme.SubText, TextSize = 13,
+				})
+
+				local listFrame = Create("Frame", {
+					Parent = holder, BackgroundTransparency = 1, Position = UDim2.new(0, 10, 0, 46), Size = UDim2.new(1, -20, 0, 0),
+				}, {
+					Create("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
+				})
+
+				local opened = false
+				local optionButtons = {}
+
+				local function GetSelectedList()
+					local out = {}
+					for _, v in ipairs(options) do
+						if selectedMap[v] then
+							table.insert(out, v)
+						end
+					end
+					return out
+				end
+
+				local function UpdateSummary()
+					if multi then
+						local list = GetSelectedList()
+						valueLbl.Text = (#list > 0) and table.concat(list, ", ") or "ไม่ได้เลือก"
+					else
+						valueLbl.Text = currentSingle or "ไม่ได้เลือก"
+					end
+				end
+
+				local function EmitCallback()
+					if not opt.Callback then return end
+					if multi then
+						pcall(opt.Callback, GetSelectedList())
+					else
+						pcall(opt.Callback, currentSingle)
+					end
+				end
+
+				local function RebuildOptions()
+					for _, child in ipairs(listFrame:GetChildren()) do
+						if child:IsA("TextButton") then
+							child:Destroy()
+						end
+					end
+					optionButtons = {}
+
+					for idx, item in ipairs(options) do
+						local isSelected = multi and (selectedMap[item] == true) or (currentSingle == item)
+						local itemBtn = Create("TextButton", {
+							Parent = listFrame,
+							LayoutOrder = idx,
+							BackgroundColor3 = isSelected and Theme.ElementHov or Theme.Background,
+							Size = UDim2.new(1, 0, 0, 30),
+							Font = Enum.Font.GothamSemibold,
+							Text = (isSelected and "✓  " or "  ") .. item,
+							TextColor3 = isSelected and Theme.Accent or Theme.Text,
+							TextSize = 12,
+							TextXAlignment = Enum.TextXAlignment.Left,
+						}, { Corner(8), Stroke(isSelected and Theme.Accent or Theme.Stroke, 1) })
+
+						itemBtn.MouseButton1Click:Connect(function()
+							if multi then
+								selectedMap[item] = not selectedMap[item]
+								if not selectedMap[item] then
+									selectedMap[item] = nil
+								end
+								RebuildOptions()
+							else
+								currentSingle = item
+								RebuildOptions()
+								opened = false
+								arrowLbl.Text = "▾"
+								Tween(holder, { Size = UDim2.new(1, 0, 0, 42) }, 0.18)
+							end
+							UpdateSummary()
+							EmitCallback()
+						end)
+
+						table.insert(optionButtons, itemBtn)
+					end
+
+					local listHeight = math.max(#options * 35, 34)
+					listFrame.Size = UDim2.new(1, -20, 0, listHeight)
+					if opened then
+						Tween(holder, { Size = UDim2.new(1, 0, 0, 52 + listHeight) }, 0.18)
+					end
+				end
+
+				local function Refresh(newOptions, keepSelected)
+					local prevSingle = currentSingle
+					local prevMulti = {}
+					for k, v in pairs(selectedMap) do
+						if v then prevMulti[k] = true end
+					end
+
+					options = {}
+					local exists = {}
+					for _, v in ipairs(newOptions or {}) do
+						local s = tostring(v)
+						table.insert(options, s)
+						exists[s] = true
+					end
+
+					if keepSelected then
+						if multi then
+							selectedMap = {}
+							for k in pairs(prevMulti) do
+								if exists[k] then selectedMap[k] = true end
+							end
+						else
+							currentSingle = (prevSingle and exists[prevSingle]) and prevSingle or nil
+						end
+					else
+						selectedMap = {}
+						currentSingle = nil
+					end
+
+					RebuildOptions()
+					UpdateSummary()
+				end
+
+				local function SetOpen(state)
+					opened = state
+					arrowLbl.Text = opened and "▴" or "▾"
+					if opened and refreshOnOpen and type(autoRefreshFn) == "function" then
+						local ok, fresh = pcall(autoRefreshFn)
+						if ok and type(fresh) == "table" then
+							Refresh(fresh, true)
+						end
+					end
+					local listHeight = math.max(#options * 35, 34)
+					Tween(holder, { Size = UDim2.new(1, 0, 0, opened and (52 + listHeight) or 42) }, 0.18)
+				end
+
+				headerBtn.MouseButton1Click:Connect(function()
+					SetOpen(not opened)
+				end)
+
+				refreshBtn.MouseButton1Click:Connect(function()
+					if type(autoRefreshFn) == "function" then
+						local ok, fresh = pcall(autoRefreshFn)
+						if ok and type(fresh) == "table" then
+							Refresh(fresh, true)
+						end
+					else
+						RebuildOptions()
+					end
+				end)
+
+				RebuildOptions()
+				UpdateSummary()
+
+				return {
+					Refresh = function(_, newOptions, keepSelected)
+						Refresh(newOptions, keepSelected ~= false)
+					end,
+					Set = function(_, value)
+						if multi then
+							selectedMap = {}
+							if type(value) == "table" then
+								for _, v in ipairs(value) do
+									selectedMap[tostring(v)] = true
+								end
+							elseif value ~= nil then
+								selectedMap[tostring(value)] = true
+							end
+						else
+							currentSingle = value ~= nil and tostring(value) or nil
+						end
+						RebuildOptions()
+						UpdateSummary()
+						EmitCallback()
+					end,
+					Get = function()
+						return multi and GetSelectedList() or currentSingle
 					end,
 				}
 			end
