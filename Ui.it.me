@@ -770,12 +770,12 @@ function MelX:CreateWindow(config)
 				local refreshBtn = Create("TextButton", {
 					Parent = headerBtn, BackgroundColor3 = Theme.Background,
 					Position = UDim2.new(1, -66, 0, 9), Size = UDim2.new(0, 26, 0, 24),
-					Font = Enum.Font.GothamBold, Text = "↻", TextColor3 = Theme.Accent2, TextSize = 13,
+					Font = Enum.Font.GothamBold, Text = "R", TextColor3 = Theme.Accent2, TextSize = 12,
 				}, { Corner(7), Stroke(Theme.Stroke, 1) })
 
 				local arrowLbl = Create("TextLabel", {
 					Parent = headerBtn, BackgroundTransparency = 1, Position = UDim2.new(1, -34, 0, 0), Size = UDim2.new(0, 26, 0, 42),
-					Font = Enum.Font.GothamBold, Text = "▾", TextColor3 = Theme.SubText, TextSize = 13,
+					Font = Enum.Font.GothamBold, Text = "v", TextColor3 = Theme.SubText, TextSize = 13,
 				})
 
 				local listFrame = Create("Frame", {
@@ -848,7 +848,7 @@ function MelX:CreateWindow(config)
 								currentSingle = item
 								RebuildOptions()
 								opened = false
-								arrowLbl.Text = "▾"
+								arrowLbl.Text = "v"
 								Tween(holder, { Size = UDim2.new(1, 0, 0, 42) }, 0.18)
 							end
 							UpdateSummary()
@@ -900,7 +900,7 @@ function MelX:CreateWindow(config)
 
 				local function SetOpen(state)
 					opened = state
-					arrowLbl.Text = opened and "▴" or "▾"
+					arrowLbl.Text = opened and "^" or "v"
 					if opened and refreshOnOpen and type(autoRefreshFn) == "function" then
 						local ok, fresh = pcall(autoRefreshFn)
 						if ok and type(fresh) == "table" then
